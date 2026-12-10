@@ -11,6 +11,7 @@ type CoverFormat = 'fill' | 'contain' | 'cover';
 const COVER_FORMATS: CoverFormat[] = ['fill', 'contain', 'cover'];
 const COVER_FORMAT_STORAGE_KEY = 'codex-gallery-cover-formats';
 const GALLERY_TITLE_STORAGE_KEY = 'codex-gallery-titles';
+const TITLES_HIDDEN_STORAGE_KEY = 'codex-gallery-titles-hidden';
 
 function NativeCover({ cover, format }: { cover: NonNullable<GalleryEntry['cover']>; format: CoverFormat }) {
   const frame = useRef<HTMLSpanElement>(null);
@@ -79,6 +80,13 @@ function Gallery({ galleryId }: { galleryId: string }) {
   const [formats, setFormats] = useState<Record<string, CoverFormat>>({});
   const [openMenuId, setOpenMenuId] = useState<string>();
   const [formatMenuOpen, setFormatMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [gripMenuOpen, setGripMenuOpen] = useState(false);
+  const [titlesHidden, setTitlesHidden] = useState(false);
+  const [movingGallery, setMovingGallery] = useState(false);
+  const [moveQuery, setMoveQuery] = useState('');
+  const [moveResults, setMoveResults] = useState<Array<{ id: string; title: string }>>([]);
+  const [movingBusy, setMovingBusy] = useState(false);
   const [galleryTitle, setGalleryTitle] = useState('Galerie');
   const [editingTitle, setEditingTitle] = useState(false);
   const [galleryTitleDraft, setGalleryTitleDraft] = useState('');
@@ -91,13 +99,17 @@ function Gallery({ galleryId }: { galleryId: string }) {
     let active = true;
     async function loadFormats() {
       try {
-        const [savedFormats, savedTitles] = await Promise.all([
+        const [savedFormats, savedTitles, savedHidden] = await Promise.all([
           plugin.storage.getSynced<Record<string, CoverFormat>>(COVER_FORMAT_STORAGE_KEY),
           plugin.storage.getSynced<Record<string, string>>(GALLERY_TITLE_STORAGE_KEY),
+          plugin.storage.getSynced<Record<string, boolean>>(TITLES_HIDDEN_STORAGE_KEY),
         ]);
         if (active && savedFormats && typeof savedFormats === 'object') setFormats(savedFormats);
         const storedTitle = savedTitles && typeof savedTitles === 'object' ? savedTitles[galleryId] : undefined;
         if (active && storedTitle && storedTitle.trim()) setGalleryTitle(storedTitle.trim());
+        if (active && savedHidden && typeof savedHidden === 'object') {
+          setTitlesHidden(savedHidden[galleryId] === true);
+        }
       } catch (error) {
         console.error('Kachelformate konnten nicht geladen werden', error);
       }
@@ -106,10 +118,12 @@ function Gallery({ galleryId }: { galleryId: string }) {
     return () => { active = false; };
   }, [plugin, galleryId]);
   useEffect(() => {
-    if (!openMenuId) return;
+    if (!openMenuId && !settingsOpen && !gripMenuOpen) return;
     function close() {
       setOpenMenuId(undefined);
       setFormatMenuOpen(false);
+      setSettingsOpen(false);
+      setGripMenuOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') close();
@@ -120,7 +134,7 @@ function Gallery({ galleryId }: { galleryId: string }) {
       window.removeEventListener('click', close);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [openMenuId]);
+  }, [openMenuId, settingsOpen, gripMenuOpen]);
   async function updateFormat(id: string, format: CoverFormat) {
     const next = { ...formats, [id]: format };
     setFormats(next);
@@ -169,6 +183,113 @@ function Gallery({ galleryId }: { galleryId: string }) {
       setError('Der Galerietitel konnte nicht gespeichert werden.');
     } finally {
       setSavingTitle(false);
+    }
+  }
+  async function toggleTitlesHidden() {
+    const nextHidden = !titlesHidden;
+    setTitlesHidden(nextHidden);
+    setSettingsOpen(false);
+    try {
+      const saved = await plugin.storage.getSynced<Record<string, boolean>>(TITLES_HIDDEN_STORAGE_KEY);
+      const next = { ...(saved && typeof saved === 'object' ? saved : {}), [galleryId]: nextHidden };
+      await plugin.storage.setSynced(TITLES_HIDDEN_STORAGE_KEY, next);
+    } catch (error) {
+      console.error('Anzeige der Dokumententitel konnte nicht gespeichert werden', error);
+    }
+  }
+  async function openGalleryPage() {
+    setGripMenuOpen(false);
+    setError('');
+    try {
+      const gallery = await plugin.rem.findOne(galleryId);
+      if (!gallery) throw new Error('Die Galerie ist nicht verfügbar.');
+      await gallery.openRemAsPage();
+    } catch (error) {
+      console.error('Galerie konnte nicht geöffnet werden', error);
+      setError('Die Galerie konnte nicht geöffnet werden.');
+    }
+  }
+  async function shiftGallery(delta: -1 | 1) {
+    setGripMenuOpen(false);
+    setError('');
+    try {
+      const gallery = await plugin.rem.findOne(galleryId);
+      if (!gallery) throw new Error('Die Galerie ist nicht verfügbar.');
+      const parent = await gallery.getParentRem();
+      if (!parent) return;
+      const siblings = parent.children ?? [];
+      const index = siblings.indexOf(galleryId);
+      if (index < 0) return;
+      const nextIndex = Math.max(0, Math.min(siblings.length - 1, index + delta));
+      if (nextIndex === index) return;
+      await gallery.setParent(parent._id, nextIndex);
+    } catch (error) {
+      console.error('Galerie konnte nicht verschoben werden', error);
+      setError('Die Galerie konnte nicht verschoben werden.');
+    }
+  }
+  useEffect(() => {
+    if (!movingGallery) return;
+    const trimmed = moveQuery.trim();
+    if (!trimmed) {
+      setMoveResults([]);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const [found, gallery] = await Promise.all([
+          plugin.search.search([trimmed], undefined, { numResults: 8 }),
+          plugin.rem.findOne(galleryId),
+        ]);
+        if (!active) return;
+        const childIds = new Set(gallery?.children ?? []);
+        const items = await Promise.all(
+          found
+            .filter((rem) => rem._id !== galleryId && !childIds.has(rem._id))
+            .map(async (rem) => ({
+              id: rem._id,
+              title: (await plugin.richText.toString(rem.text ?? [])).trim() || 'Ohne Titel',
+            })),
+        );
+        if (active) setMoveResults(items);
+      } catch (error) {
+        console.error('Ziel-Dokumente konnten nicht gesucht werden', error);
+      }
+    }, 180);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [movingGallery, moveQuery, plugin, galleryId]);
+  async function moveGalleryTo(targetId: string) {
+    if (movingBusy) return;
+    setMovingBusy(true);
+    setError('');
+    try {
+      const gallery = await plugin.rem.findOne(galleryId);
+      if (!gallery) throw new Error('Die Galerie ist nicht verfügbar.');
+      await gallery.setParent(targetId);
+      setMovingGallery(false);
+      setMoveQuery('');
+      setMoveResults([]);
+    } catch (error) {
+      console.error('Galerie konnte nicht verschoben werden', error);
+      setError('Die Galerie konnte nicht verschoben werden.');
+    } finally {
+      setMovingBusy(false);
+    }
+  }
+  async function deleteEntireGallery() {
+    setGripMenuOpen(false);
+    setError('');
+    try {
+      const gallery = await plugin.rem.findOne(galleryId);
+      if (!gallery) return;
+      await gallery.remove();
+    } catch (error) {
+      console.error('Galerie konnte nicht gelöscht werden', error);
+      setError('Die Galerie konnte nicht gelöscht werden.');
     }
   }
   useEffect(() => {
@@ -266,13 +387,68 @@ function Gallery({ galleryId }: { galleryId: string }) {
   return (
     <section className="gallery" aria-label="Galerie">
       <header className="gallery-header">
-        <h2 className="gallery-heading">{galleryTitle}</h2>
-        <div className="gallery-actions">
+        <div className={gripMenuOpen ? 'gallery-heading-group is-menu-open' : 'gallery-heading-group'}>
+          <button type="button" className="gallery-grip-btn" aria-label="Galerie-Menü" title="Galerie-Optionen"
+            aria-haspopup="menu" aria-expanded={gripMenuOpen}
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpenMenuId(undefined);
+              setFormatMenuOpen(false);
+              setSettingsOpen(false);
+              setGripMenuOpen((value) => !value);
+            }}>
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <circle cx="5.5" cy="3.5" r="1.25" />
+              <circle cx="10.5" cy="3.5" r="1.25" />
+              <circle cx="5.5" cy="8" r="1.25" />
+              <circle cx="10.5" cy="8" r="1.25" />
+              <circle cx="5.5" cy="12.5" r="1.25" />
+              <circle cx="10.5" cy="12.5" r="1.25" />
+            </svg>
+          </button>
+          <h2 className="gallery-heading">{galleryTitle}</h2>
+          {gripMenuOpen && (
+            <div className="gallery-grip-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+              <button type="button" className="gallery-menu-item" role="menuitem"
+                onClick={() => void openGalleryPage()}>
+                <span>Galerie öffnen</span>
+              </button>
+              <div className="gallery-menu-divider" />
+              <button type="button" className="gallery-menu-item" role="menuitem"
+                onClick={() => void shiftGallery(-1)}>
+                <span>Nach oben verschieben</span>
+              </button>
+              <button type="button" className="gallery-menu-item" role="menuitem"
+                onClick={() => void shiftGallery(1)}>
+                <span>Nach unten verschieben</span>
+              </button>
+              <button type="button" className="gallery-menu-item" role="menuitem"
+                onClick={() => {
+                  setGripMenuOpen(false);
+                  setAdding(false);
+                  setEditingTitle(false);
+                  setError('');
+                  setMoveQuery('');
+                  setMoveResults([]);
+                  setMovingGallery(true);
+                }}>
+                <span>Verschieben nach …</span>
+              </button>
+              <div className="gallery-menu-divider" />
+              <button type="button" className="gallery-menu-item is-danger" role="menuitem"
+                onClick={() => void deleteEntireGallery()}>
+                <span>Galerie löschen</span>
+              </button>
+            </div>
+          )}
+        </div>
+        <div className={settingsOpen ? 'gallery-actions is-menu-open' : 'gallery-actions'}>
           <button ref={editButton} type="button" className="gallery-edit-btn" disabled={editingTitle}
             aria-expanded={editingTitle} aria-label="Galerietitel bearbeiten" title="Galerietitel bearbeiten"
             onClick={() => {
               setError('');
               setAdding(false);
+              setMovingGallery(false);
               setGalleryTitleDraft(galleryTitle);
               setEditingTitle(true);
             }}>
@@ -289,9 +465,36 @@ function Gallery({ galleryId }: { galleryId: string }) {
             onClick={() => void toggleOutline()}>
             <OutlineIcon shown={outlineShown} />
           </button>
+          <button type="button" className="gallery-settings-btn" aria-label="Einstellungen" title="Einstellungen"
+            aria-haspopup="menu" aria-expanded={settingsOpen}
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpenMenuId(undefined);
+              setFormatMenuOpen(false);
+              setGripMenuOpen(false);
+              setSettingsOpen((value) => !value);
+            }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="4" y1="8" x2="12" y2="8" />
+              <circle cx="15" cy="8" r="2.5" />
+              <line x1="17.5" y1="8" x2="20" y2="8" />
+              <line x1="4" y1="16" x2="6.5" y2="16" />
+              <circle cx="9" cy="16" r="2.5" />
+              <line x1="11.5" y1="16" x2="20" y2="16" />
+            </svg>
+          </button>
+          {settingsOpen && (
+            <div className="gallery-settings-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+              <button type="button" className="gallery-menu-item" role="menuitem"
+                onClick={() => void toggleTitlesHidden()}>
+                <span>{titlesHidden ? 'Dokumententitel einblenden' : 'Dokumententitel ausblenden'}</span>
+              </button>
+            </div>
+          )}
           <button ref={addButton} type="button" className="gallery-new-btn" disabled={adding}
             aria-expanded={adding} aria-label="Neues Dokument" title="Neues Dokument"
-            onClick={() => { setError(''); setEditingTitle(false); setAdding(true); }}>
+            onClick={() => { setError(''); setEditingTitle(false); setMovingGallery(false); setAdding(true); }}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19" />
@@ -300,6 +503,32 @@ function Gallery({ galleryId }: { galleryId: string }) {
           </button>
         </div>
       </header>
+      {movingGallery && (
+        <div className="gallery-move-box">
+          <div className="gallery-form">
+            <input aria-label="Ziel-Dokument suchen" placeholder="Ziel-Dokument oder Ordner suchen …" autoFocus
+              disabled={movingBusy} value={moveQuery}
+              onChange={(event) => setMoveQuery(event.target.value)} />
+            <button type="button" disabled={movingBusy} onClick={() => {
+              setMovingGallery(false);
+              setMoveQuery('');
+              setMoveResults([]);
+            }}>Abbrechen</button>
+          </div>
+          {moveResults.length > 0 && (
+            <ul className="gallery-move-results">
+              {moveResults.map((target) => (
+                <li key={target.id}>
+                  <button type="button" className="gallery-move-option" disabled={movingBusy}
+                    onClick={() => void moveGalleryTo(target.id)}>
+                    {target.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {editingTitle && (
         <form className="gallery-form" onSubmit={saveGalleryTitle}>
           <input aria-label="Galerietitel" placeholder="Galerietitel" required autoFocus
@@ -345,16 +574,19 @@ function Gallery({ galleryId }: { galleryId: string }) {
             const menuOpen = openMenuId === entry.id;
             return (
               <li key={entry.id} className={menuOpen ? 'gallery-item is-menu-open' : 'gallery-item'}>
-                <button type="button" className="gallery-card" onClick={() => void open(entry.id)}>
+                <button type="button" className={titlesHidden ? 'gallery-card is-title-hidden' : 'gallery-card'}
+                  aria-label={entry.title} onClick={() => void open(entry.id)}>
                   <span className="gallery-cover" aria-hidden="true">
                     <Cover key={entry.cover?.url} cover={entry.cover} format={format} />
                   </span>
-                  <span className="gallery-title">{entry.title}</span>
+                  {!titlesHidden && <span className="gallery-title">{entry.title}</span>}
                 </button>
                 <button type="button" className="gallery-card-menu-btn" aria-label="Kachel-Menü"
                   title="Optionen" aria-haspopup="menu" aria-expanded={menuOpen}
                   onClick={(event) => {
                     event.stopPropagation();
+                    setSettingsOpen(false);
+                    setGripMenuOpen(false);
                     setOpenMenuId(menuOpen ? undefined : entry.id);
                     setFormatMenuOpen(false);
                   }}>
