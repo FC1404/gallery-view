@@ -220,8 +220,8 @@ body { margin: 0; }
 .gallery .gallery-card {
   --caption-height: 36px;
   position: relative;
-  display: block;
-  aspect-ratio: 4 / 3;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   overflow: hidden;
   padding: 0;
@@ -229,11 +229,11 @@ body { margin: 0; }
   text-align: left;
 }
 .gallery-card:hover { border-color: var(--accent); }
-.gallery-card.is-title-hidden .gallery-cover { inset: 0; }
 .gallery-cover {
-  position: absolute;
-  inset: 0 0 var(--caption-height);
+  position: relative;
   display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   background: var(--canvas);
   color: var(--subtle);
@@ -242,9 +242,8 @@ body { margin: 0; }
 .gallery-native-frame { position: absolute; inset: 0; display: block; }
 .cover-placeholder { display: grid; height: 100%; place-items: center; font-size: 13px; }
 .gallery-title {
-  position: absolute;
-  inset: auto 0 0;
   display: block;
+  width: 100%;
   height: var(--caption-height);
   overflow: hidden;
   padding: 8px 10px;
