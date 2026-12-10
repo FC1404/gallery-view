@@ -10,6 +10,7 @@ Ein RemNote-Plugin, das eine übersichtliche Kachel-Galerieansicht für Unterdok
   - **Galerietitel bearbeiten:** Passt die Überschrift der Galerie individuell an.
   - **Dokumentenzeilen anzeigen / ausblenden:** Blendet die zugehörigen Dokumentzeilen im RemNote-Outliner ein oder aus (standardmäßig ausgeblendet).
   - **Dokumententitel ausblenden / einblenden:** Blendet die Titelzeilen der Kacheln aus oder ein, bei gleichbleibender Größe der Bildvorschau und rundum abgerundeten Ecken.
+  - **Galerie sperren / entsperren:** Blendet im gesperrten Zustand das 3-Punkte-Menü der Kacheln sowie die `+ Neues Dokument`-Kachel aus und zeigt links neben dem Einstellungen-Symbol ein Schnell-Entsperren-Symbol an.
 - **Kachel-Menü (`⋮`):** Beim Hovern über eine Kachel erscheint oben rechts ein Menü mit:
   - **Format:** Bilddarstellung pro Kachel umschaltbar zwischen `fill` (Standard), `contain` und `cover` – ohne das Originalbild zu verändern.
   - **Löschen:** Entfernt das zugehörige Dokument direkt aus der Galerie und aus RemNote.

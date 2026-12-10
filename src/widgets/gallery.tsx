@@ -12,6 +12,7 @@ const COVER_FORMATS: CoverFormat[] = ['fill', 'contain', 'cover'];
 const COVER_FORMAT_STORAGE_KEY = 'codex-gallery-cover-formats';
 const GALLERY_TITLE_STORAGE_KEY = 'codex-gallery-titles';
 const TITLES_HIDDEN_STORAGE_KEY = 'codex-gallery-titles-hidden';
+const GALLERY_LOCKED_STORAGE_KEY = 'codex-gallery-locked';
 
 function NativeCover({ cover, format }: { cover: NonNullable<GalleryEntry['cover']>; format: CoverFormat }) {
   const frame = useRef<HTMLSpanElement>(null);
@@ -87,6 +88,22 @@ function TitleVisibilityIcon({ hidden }: { hidden: boolean }) {
   );
 }
 
+function LockIcon({ open }: { open: boolean }) {
+  return open ? (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
 function Gallery({ galleryId }: { galleryId: string }) {
   const plugin = usePlugin();
   const [refresh, setRefresh] = useState(0);
@@ -100,7 +117,9 @@ function Gallery({ galleryId }: { galleryId: string }) {
   const [openMenuId, setOpenMenuId] = useState<string>();
   const [formatMenuOpen, setFormatMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [lockMenuOpen, setLockMenuOpen] = useState(false);
   const [titlesHidden, setTitlesHidden] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [galleryTitle, setGalleryTitle] = useState('Galerie');
   const [editingTitle, setEditingTitle] = useState(false);
   const [galleryTitleDraft, setGalleryTitleDraft] = useState('');
@@ -113,16 +132,20 @@ function Gallery({ galleryId }: { galleryId: string }) {
     let active = true;
     async function loadFormats() {
       try {
-        const [savedFormats, savedTitles, savedHidden] = await Promise.all([
+        const [savedFormats, savedTitles, savedHidden, savedLocked] = await Promise.all([
           plugin.storage.getSynced<Record<string, CoverFormat>>(COVER_FORMAT_STORAGE_KEY),
           plugin.storage.getSynced<Record<string, string>>(GALLERY_TITLE_STORAGE_KEY),
           plugin.storage.getSynced<Record<string, boolean>>(TITLES_HIDDEN_STORAGE_KEY),
+          plugin.storage.getSynced<Record<string, boolean>>(GALLERY_LOCKED_STORAGE_KEY),
         ]);
         if (active && savedFormats && typeof savedFormats === 'object') setFormats(savedFormats);
         const storedTitle = savedTitles && typeof savedTitles === 'object' ? savedTitles[galleryId] : undefined;
         if (active && storedTitle && storedTitle.trim()) setGalleryTitle(storedTitle.trim());
         if (active && savedHidden && typeof savedHidden === 'object') {
           setTitlesHidden(savedHidden[galleryId] === true);
+        }
+        if (active && savedLocked && typeof savedLocked === 'object') {
+          setLocked(savedLocked[galleryId] === true);
         }
       } catch (error) {
         console.error('Kachelformate konnten nicht geladen werden', error);
@@ -132,11 +155,12 @@ function Gallery({ galleryId }: { galleryId: string }) {
     return () => { active = false; };
   }, [plugin, galleryId]);
   useEffect(() => {
-    if (!openMenuId && !settingsOpen) return;
+    if (!openMenuId && !settingsOpen && !lockMenuOpen) return;
     function close() {
       setOpenMenuId(undefined);
       setFormatMenuOpen(false);
       setSettingsOpen(false);
+      setLockMenuOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') close();
@@ -147,7 +171,7 @@ function Gallery({ galleryId }: { galleryId: string }) {
       window.removeEventListener('click', close);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [openMenuId, settingsOpen]);
+  }, [openMenuId, settingsOpen, lockMenuOpen]);
   async function updateFormat(id: string, format: CoverFormat) {
     const next = { ...formats, [id]: format };
     setFormats(next);
@@ -208,6 +232,22 @@ function Gallery({ galleryId }: { galleryId: string }) {
       await plugin.storage.setSynced(TITLES_HIDDEN_STORAGE_KEY, next);
     } catch (error) {
       console.error('Anzeige der Dokumententitel konnte nicht gespeichert werden', error);
+    }
+  }
+  async function setGalleryLocked(nextLocked: boolean) {
+    setLocked(nextLocked);
+    setSettingsOpen(false);
+    setLockMenuOpen(false);
+    if (nextLocked) {
+      setOpenMenuId(undefined);
+      setFormatMenuOpen(false);
+    }
+    try {
+      const saved = await plugin.storage.getSynced<Record<string, boolean>>(GALLERY_LOCKED_STORAGE_KEY);
+      const next = { ...(saved && typeof saved === 'object' ? saved : {}), [galleryId]: nextLocked };
+      await plugin.storage.setSynced(GALLERY_LOCKED_STORAGE_KEY, next);
+    } catch (error) {
+      console.error('Sperrstatus der Galerie konnte nicht gespeichert werden', error);
     }
   }
   useEffect(() => {
@@ -306,7 +346,40 @@ function Gallery({ galleryId }: { galleryId: string }) {
     <section className="gallery" aria-label="Galerie">
       <header className="gallery-header">
         <h2 className="gallery-heading">{galleryTitle}</h2>
-        <div className={settingsOpen ? 'gallery-actions is-menu-open' : 'gallery-actions'}>
+        <div className={
+          settingsOpen
+            ? 'gallery-actions is-menu-open'
+            : lockMenuOpen
+              ? 'gallery-actions is-lock-open'
+              : 'gallery-actions'
+        }>
+          {locked && (
+            <>
+              <button type="button" className="gallery-lock-btn"
+                aria-label="Galerie entsperren" title="Galerie ist gesperrt"
+                aria-haspopup="menu" aria-expanded={lockMenuOpen}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setOpenMenuId(undefined);
+                  setFormatMenuOpen(false);
+                  setSettingsOpen(false);
+                  setLockMenuOpen((value) => !value);
+                }}>
+                <LockIcon open={true} />
+              </button>
+              {lockMenuOpen && (
+                <div className="gallery-lock-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+                  <button type="button" className="gallery-menu-item" role="menuitem"
+                    onClick={() => void setGalleryLocked(false)}>
+                    <span className="gallery-menu-label">
+                      <LockIcon open={true} />
+                      <span>Galerie entsperren</span>
+                    </span>
+                  </button>
+                </div>
+              )}
+            </>
+          )}
           <button ref={editButton} type="button" className="gallery-settings-btn"
             aria-label="Einstellungen" title="Einstellungen"
             aria-haspopup="menu" aria-expanded={settingsOpen}
@@ -314,6 +387,7 @@ function Gallery({ galleryId }: { galleryId: string }) {
               event.stopPropagation();
               setOpenMenuId(undefined);
               setFormatMenuOpen(false);
+              setLockMenuOpen(false);
               setSettingsOpen((value) => !value);
             }}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
@@ -361,6 +435,14 @@ function Gallery({ galleryId }: { galleryId: string }) {
                 <span className="gallery-menu-label">
                   <TitleVisibilityIcon hidden={titlesHidden} />
                   <span>{titlesHidden ? 'Dokumententitel einblenden' : 'Dokumententitel ausblenden'}</span>
+                </span>
+              </button>
+              <div className="gallery-menu-divider" />
+              <button type="button" className="gallery-menu-item" role="menuitem"
+                onClick={() => void setGalleryLocked(!locked)}>
+                <span className="gallery-menu-label">
+                  <LockIcon open={locked} />
+                  <span>{locked ? 'Galerie entsperren' : 'Galerie sperren'}</span>
                 </span>
               </button>
             </div>
@@ -414,11 +496,11 @@ function Gallery({ galleryId }: { galleryId: string }) {
           <button type="button" onClick={() => setRefresh((value) => value + 1)}>Neu laden</button>
         </p>
       )}
-      {((data && data.entries.length > 0) || (data && !data.failed && (data.entries.length === 0 || outlineShown))) && (
+      {((data && data.entries.length > 0) || (data && !data.failed && !locked)) && (
         <ul className="gallery-grid">
           {data.entries.map((entry) => {
             const format: CoverFormat = formats[entry.id] ?? 'fill';
-            const menuOpen = openMenuId === entry.id;
+            const menuOpen = !locked && openMenuId === entry.id;
             return (
               <li key={entry.id} className={menuOpen ? 'gallery-item is-menu-open' : 'gallery-item'}>
                 <button type="button" className={titlesHidden ? 'gallery-card is-title-hidden' : 'gallery-card'}
@@ -428,20 +510,23 @@ function Gallery({ galleryId }: { galleryId: string }) {
                   </span>
                   {!titlesHidden && <span className="gallery-title">{entry.title}</span>}
                 </button>
-                <button type="button" className="gallery-card-menu-btn" aria-label="Kachel-Menü"
-                  title="Optionen" aria-haspopup="menu" aria-expanded={menuOpen}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setSettingsOpen(false);
-                    setOpenMenuId(menuOpen ? undefined : entry.id);
-                    setFormatMenuOpen(false);
-                  }}>
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <circle cx="12" cy="5" r="2" />
-                    <circle cx="12" cy="12" r="2" />
-                    <circle cx="12" cy="19" r="2" />
-                  </svg>
-                </button>
+                {!locked && (
+                  <button type="button" className="gallery-card-menu-btn" aria-label="Kachel-Menü"
+                    title="Optionen" aria-haspopup="menu" aria-expanded={menuOpen}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSettingsOpen(false);
+                      setLockMenuOpen(false);
+                      setOpenMenuId(menuOpen ? undefined : entry.id);
+                      setFormatMenuOpen(false);
+                    }}>
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="12" cy="5" r="2" />
+                      <circle cx="12" cy="12" r="2" />
+                      <circle cx="12" cy="19" r="2" />
+                    </svg>
+                  </button>
+                )}
                 {menuOpen && (
                   <div className="gallery-menu" role="menu" onClick={(event) => event.stopPropagation()}>
                     <button type="button" className="gallery-menu-item" role="menuitem"
@@ -475,7 +560,7 @@ function Gallery({ galleryId }: { galleryId: string }) {
               </li>
             );
           })}
-          {!data.failed && (data.entries.length === 0 || outlineShown) && (
+          {!data.failed && !locked && (
             <li>
               <button type="button" className="gallery-new" disabled={adding}
                 aria-expanded={adding}
