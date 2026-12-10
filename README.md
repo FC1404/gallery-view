@@ -12,8 +12,7 @@ Ein RemNote-Plugin, das eine übersichtliche Kachel-Galerieansicht für Unterdok
   - **Format:** Bilddarstellung pro Kachel umschaltbar zwischen `fill` (Standard), `contain` und `cover` – ohne das Originalbild zu verändern.
   - **Löschen:** Entfernt das zugehörige Dokument direkt aus der Galerie und aus RemNote.
 - **Einstellungen-Menü (Schieberegler-Symbol):** Ermöglicht das Aus- und Einblenden der Dokumententitel auf den Kacheln pro Galerie (bei ausgeblendeten Titeln füllt das Cover die gesamte Kachel mit rundum abgerundeten Ecken).
-- **6-Punkte-Menü neben der Überschrift (`⋮⋮`):** Ermöglicht das Öffnen der Galerie als Seite, das Verschieben der gesamten Galerie samt ausgeblendeter Unterdokumente (nach oben/unten oder per Suche in ein anderes Dokument/Ordner) sowie das vollständige Löschen der Galerie.
-- **Aufgeräumte Oberfläche:** Die Header-Symbole (6-Punkte-Menü, Bearbeiten, Auge, Einstellungen, `+`) erscheinen nur beim Hovern über die Galerieansicht.
+- **Aufgeräumte Oberfläche:** Die Header-Symbole (Bearbeiten, Auge, Einstellungen, `+`) erscheinen nur beim Hovern über die Galerieansicht. Zum Verschieben per Drag & Drop oder Löschen der gesamten Galerie inkl. ausgeblendeter Dokumente kann das native 6-Punkte-Menü von RemNote am übergeordneten Galerie-Rem verwendet werden.
 
 ## Berechtigungen & Datenschutz
 
