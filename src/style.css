@@ -1,0 +1,235 @@
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+body { margin: 0; }
+
+.gallery {
+  --surface: var(--rn-clr-background-secondary, light-dark(#f5f5f6, #29292e));
+  --canvas: var(--rn-clr-background-primary, transparent);
+  --text: var(--rn-clr-content-primary, light-dark(#242428, #f1f1f3));
+  --subtle: var(--rn-clr-content-secondary, light-dark(#57575f, #bdbdc5));
+  --line: var(--rn-clr-border-opaque, light-dark(#d0d0d6, #4c4c54));
+  --accent: var(--rn-clr-background-accent, light-dark(#3751a5, #a9b9f1));
+  --accent-ink: var(--rn-clr-content-on-color, light-dark(#fff, #1d253c));
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 12px 12px 6px;
+  border: 0px solid #6C6C77;
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--text);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+
+.gallery *, .gallery *::before, .gallery *::after { box-sizing: inherit; }
+.gallery-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.gallery-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.gallery:hover .gallery-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.gallery-header .gallery-edit-btn,
+.gallery-header .gallery-outline,
+.gallery-header .gallery-new-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--subtle);
+}
+.gallery-header .gallery-edit-btn:hover:not(:disabled),
+.gallery-header .gallery-outline:hover:not(:disabled),
+.gallery-header .gallery-new-btn:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+.gallery-header .gallery-edit-btn svg,
+.gallery-header .gallery-outline svg,
+.gallery-header .gallery-new-btn svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.gallery-heading {
+  margin: 0;
+  font: 650 18px/1.35 system-ui, sans-serif;
+}
+.gallery-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.gallery button, .gallery input { font: inherit; color: inherit; }
+.gallery button {
+  min-height: 34px;
+  padding: 5px 10px;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.gallery button:focus-visible, .gallery input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gallery button:disabled { opacity: .6; cursor: default; }
+.gallery .gallery-add:not(:disabled) { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.gallery input {
+  flex: 1 1 150px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.gallery-status, .gallery-error { margin: 10px 0 0; color: var(--subtle); }
+.gallery-error { color: light-dark(#9e283b, #ffabb7); }
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gallery-grid li { min-width: 0; position: relative; }
+.gallery-item.is-menu-open { z-index: 10; }
+.gallery .gallery-card-menu-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(24, 24, 30, 0.72);
+  color: #f1f1f3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  backdrop-filter: blur(4px);
+}
+.gallery-item:hover .gallery-card-menu-btn,
+.gallery-item.is-menu-open .gallery-card-menu-btn {
+  opacity: 0.9;
+  pointer-events: auto;
+}
+.gallery .gallery-card-menu-btn:hover,
+.gallery-item.is-menu-open .gallery-card-menu-btn {
+  opacity: 1;
+  background: rgba(24, 24, 30, 0.9);
+  border-color: var(--accent);
+}
+.gallery .gallery-card-menu-btn svg { display: block; width: 15px; height: 15px; }
+.gallery-menu {
+  position: absolute;
+  top: 36px;
+  right: 6px;
+  z-index: 20;
+  min-width: 124px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.gallery .gallery-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+.gallery .gallery-menu-item:hover { background: var(--canvas); }
+.gallery .gallery-menu-item.is-active { color: var(--accent); font-weight: 600; }
+.gallery-menu-sub {
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px solid var(--line);
+}
+.gallery-menu-check { width: 12px; text-align: center; }
+.gallery-menu-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+.gallery .gallery-menu-item.is-danger {
+  color: light-dark(#c62828, #ff6b78);
+}
+.gallery .gallery-menu-item.is-danger:hover {
+  background: light-dark(rgba(198, 40, 40, 0.1), rgba(255, 107, 120, 0.14));
+}
+.gallery .gallery-new {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  background: transparent;
+  color: var(--subtle);
+  border-radius: 9px;
+}
+.gallery .gallery-new:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.gallery-plus { font-size: 19px; line-height: 1; }
+.gallery .gallery-card {
+  --caption-height: 36px;
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 9px;
+  text-align: left;
+}
+.gallery-card:hover { border-color: var(--accent); }
+.gallery-cover {
+  position: absolute;
+  inset: 0 0 var(--caption-height);
+  display: block;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--subtle);
+}
+.gallery-cover > img { display: block; width: 100%; height: 100%; object-fit: fill; }
+.gallery-native-frame { position: absolute; inset: 0; display: block; }
+.cover-placeholder { display: grid; height: 100%; place-items: center; font-size: 13px; }
+.gallery-title {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  height: var(--caption-height);
+  overflow: hidden;
+  padding: 8px 10px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

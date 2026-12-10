@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "id": "fc1404_gallery_view",
+  "name": "Galerie für RemNote",
+  "author": "FC1404",
+  "version": {
+    "major": 0,
+    "minor": 1,
+    "patch": 7
+  },
+  "unlisted": true,
+  "theme": [],
+  "enableOnMobile": false,
+  "description": "Erstellt Galerien mit eigenen Dokumenten, anpassbaren Coverbildern, Kachelformaten und ein-/ausblendbaren Dokumentzeilen.",
+  "requestNative": false,
+  "requiredScopes": [
+    {
+      "type": "All",
+      "level": "ReadCreateModifyDelete"
+    }
+  ],
+  "repoUrl": "https://github.com/FC1404/gallery-view"
+}
