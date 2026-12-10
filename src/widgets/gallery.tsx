@@ -68,6 +68,25 @@ function OutlineIcon({ shown }: { shown: boolean }) {
   );
 }
 
+function TitleVisibilityIcon({ hidden }: { hidden: boolean }) {
+  return hidden ? (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="4 7 4 4 20 4 20 7" />
+      <line x1="9" y1="20" x2="15" y2="20" />
+      <line x1="12" y1="4" x2="12" y2="20" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="4 7 4 4 20 4 20 7" />
+      <line x1="9" y1="20" x2="15" y2="20" />
+      <line x1="12" y1="4" x2="12" y2="20" />
+      <line x1="3" y1="3" x2="21" y2="21" />
+    </svg>
+  );
+}
+
 function Gallery({ galleryId }: { galleryId: string }) {
   const plugin = usePlugin();
   const [refresh, setRefresh] = useState(0);
@@ -288,28 +307,8 @@ function Gallery({ galleryId }: { galleryId: string }) {
       <header className="gallery-header">
         <h2 className="gallery-heading">{galleryTitle}</h2>
         <div className={settingsOpen ? 'gallery-actions is-menu-open' : 'gallery-actions'}>
-          <button ref={editButton} type="button" className="gallery-edit-btn" disabled={editingTitle}
-            aria-expanded={editingTitle} aria-label="Galerietitel bearbeiten" title="Galerietitel bearbeiten"
-            onClick={() => {
-              setError('');
-              setAdding(false);
-              setGalleryTitleDraft(galleryTitle);
-              setEditingTitle(true);
-            }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-              <path d="m15 5 4 4" />
-            </svg>
-          </button>
-          <button type="button" className="gallery-outline" disabled={changingOutline}
-            aria-expanded={outlineShown}
-            aria-label={outlineShown ? 'Dokumentzeilen ausblenden' : 'Dokumentzeilen anzeigen'}
-            title={outlineShown ? 'Dokumentzeilen ausblenden' : 'Dokumentzeilen anzeigen'}
-            onClick={() => void toggleOutline()}>
-            <OutlineIcon shown={outlineShown} />
-          </button>
-          <button type="button" className="gallery-settings-btn" aria-label="Einstellungen" title="Einstellungen"
+          <button ref={editButton} type="button" className="gallery-settings-btn"
+            aria-label="Einstellungen" title="Einstellungen"
             aria-haspopup="menu" aria-expanded={settingsOpen}
             onClick={(event) => {
               event.stopPropagation();
@@ -329,9 +328,40 @@ function Gallery({ galleryId }: { galleryId: string }) {
           </button>
           {settingsOpen && (
             <div className="gallery-settings-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+              <button type="button" className="gallery-menu-item" role="menuitem" disabled={editingTitle}
+                onClick={() => {
+                  setSettingsOpen(false);
+                  setError('');
+                  setAdding(false);
+                  setGalleryTitleDraft(galleryTitle);
+                  setEditingTitle(true);
+                }}>
+                <span className="gallery-menu-label">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    <path d="m15 5 4 4" />
+                  </svg>
+                  <span>Galerietitel bearbeiten</span>
+                </span>
+              </button>
+              <button type="button" className="gallery-menu-item" role="menuitem" disabled={changingOutline}
+                aria-expanded={outlineShown}
+                onClick={() => {
+                  setSettingsOpen(false);
+                  void toggleOutline();
+                }}>
+                <span className="gallery-menu-label">
+                  <OutlineIcon shown={outlineShown} />
+                  <span>{outlineShown ? 'Dokumentenzeilen ausblenden' : 'Dokumentenzeilen anzeigen'}</span>
+                </span>
+              </button>
               <button type="button" className="gallery-menu-item" role="menuitem"
                 onClick={() => void toggleTitlesHidden()}>
-                <span>{titlesHidden ? 'Dokumententitel einblenden' : 'Dokumententitel ausblenden'}</span>
+                <span className="gallery-menu-label">
+                  <TitleVisibilityIcon hidden={titlesHidden} />
+                  <span>{titlesHidden ? 'Dokumententitel einblenden' : 'Dokumententitel ausblenden'}</span>
+                </span>
               </button>
             </div>
           )}
